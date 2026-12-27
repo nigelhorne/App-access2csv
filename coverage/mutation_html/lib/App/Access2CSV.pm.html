@@ -1,0 +1,1488 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>File: lib/App/Access2CSV.pm</title>
+<style>
+
+/* --------------------------------------------------
+   CSS Variables (Light Mode Default)
+-------------------------------------------------- */
+
+:root {
+    --bg: #ffffff;
+    --text: #000000;
+    --table-header: #333;
+    --table-header-text: #ffffff;
+
+    --survived-1: #f8d7da;
+    --survived-2: #f5b7b1;
+    --survived-3: #ec7063;
+
+    --killed: #d4edda;
+    --border: #cccccc;
+}
+
+/* --------------------------------------------------
+   Dark Mode Overrides
+-------------------------------------------------- */
+
+html[data-theme='dark'] {
+    --bg: #1e1e1e;
+    --text: #dddddd;
+    --table-header: #222;
+    --table-header-text: #ffffff;
+
+    --survived-1: #5c2b2e;
+    --survived-2: #7b2c2f;
+    --survived-3: #a93226;
+
+    --killed: #1e4620;
+    --border: #555;
+}
+
+/* --------------------------------------------------
+   Global Styles
+-------------------------------------------------- */
+
+body {
+	font-family: sans-serif;
+	background: var(--bg);
+	color: var(--text);
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+th {
+    background: var(--table-header);
+    color: var(--table-header-text);
+}
+
+.survived-1 { background-color: var(--survived-1); }
+.survived-2 { background-color: var(--survived-2); }
+.survived-3 { background-color: var(--survived-3); }
+
+.killed { background-color: var(--killed); }
+
+.legend {
+    border: 1px solid #ccc;
+    background: #fafafa;
+    padding: 10px;
+    margin: 15px 0;
+    font-size: 0.9em;
+}
+
+.legend pre {
+    background: #f4f4f4;
+    padding: 5px;
+}
+
+.legend-box {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin: 0 6px 0 20px;
+    vertical-align: middle;
+    border: 1px solid var(--border);
+}
+
+/* White box for non-mutated lines */
+.legend-box.none {
+	background-color: var(--bg);
+}
+
+/* --------------------------------------------------
+   Suggested Test Box Styling
+   Theme-aware and readable in light & dark modes
+-------------------------------------------------- */
+
+.suggested-test {
+    margin-top: 6px;
+    margin-bottom: 12px;
+
+    /* Use theme variables instead of hardcoded colors */
+    background: var(--bg);
+    color: var(--text);
+
+    padding: 8px;
+    border-radius: 4px;
+
+    /* Subtle border for visual separation */
+    border: 1px solid var(--border);
+}
+
+/* Label styling */
+.suggest-label {
+    font-weight: bold;
+    margin-bottom: 4px;
+}
+
+/* Ensure the test code block inherits readable colors */
+.suggested-test pre {
+    background: transparent;   /* Prevent nested dark blocks */
+    color: inherit;            /* Match theme text color */
+    margin: 0;
+    font-family: monospace;
+}
+
+pre { line-height: 1.4; }
+
+pre > details {
+    margin: 0.2em 0;
+}
+
+pre > details:first-child {
+    margin-top: 0;
+}
+
+pre > details:last-child {
+    margin-bottom: 0;
+}
+
+pre details,
+pre summary,
+pre ul,
+pre li {
+    white-space: normal;
+    margin: 0;
+    padding: 0;
+    line-height: 1.2;
+}
+
+.nav { margin-bottom: 1em; }
+
+.toggle {
+    float: right;
+    cursor: pointer;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+/* Tooltip container */
+.tooltip {
+	position: relative;
+	cursor: help;
+}
+
+/* Tooltip bubble */
+.tooltip:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 0;
+    top: 100%;
+    background: var(--table-header);
+    color: var(--table-header-text);
+    padding: 6px 10px;
+    white-space: normal;
+    max-width: 300px;
+    min-width: 30ch;
+    font-size: 12px;
+    border-radius: 6px;
+    z-index: 1000;
+    margin-left: 10ch;   /* move tooltip ~10 characters to the right */
+}
+
+.mutant-details {
+	margin-left: 2em;
+	font-size: 0.9em;
+}
+
+/* Indent the list of mutations that displays when expanding by 8 characters */
+pre details.mutant-details ul {
+	padding-left: 8ch;
+	margin: 0.2em 0;
+}
+
+.mutant-details summary {
+	cursor: pointer;
+	font-weight: bold;
+}
+
+.lcsaj-dot {
+    color: #5555ff;
+    font-size: 10px;
+    margin-right: 3px;
+}
+
+.lcsaj-dot-uncovered {
+    color: #cc4444;
+    font-size: 10px;
+    margin-right: 3px;
+}
+
+.lcsaj-tip {
+	position: relative;
+	display: inline-block;
+}
+
+.lcsaj-tip .lcsaj-tip-text {
+	visibility: hidden;
+	background-color: #333;
+	color: #fff;
+	padding: 4px 8px;
+	border-radius: 4px;
+	font-size: 11px;
+	white-space: nowrap;
+	position: fixed;
+	z-index: 9999;
+	pointer-events: none;
+}
+
+.lcsaj-tip:hover .lcsaj-tip-text {
+	visibility: visible;
+}
+
+.cpd-dot {
+    color: #cc8800;
+    font-size: 10px;
+    margin-right: 3px;
+    cursor: help;
+    text-decoration: none;
+}
+a.cpd-dot { cursor: pointer; }
+a.cpd-dot:hover { color: #ff8800; }
+
+.cpd-tip {
+    position: relative;
+    display: inline-block;
+}
+
+.cpd-tip .cpd-tip-text {
+    visibility: hidden;
+    background-color: #333;
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+}
+
+.cpd-tip:hover .cpd-tip-text {
+    visibility: visible;
+}
+
+/* CPD drill-down page styles */
+.dup-line { background-color: #fff3cd; display: block; }
+.dup-line:hover { background-color: #ffe082; }
+.intra-dot { color: #9944cc; margin-right: 4px; cursor: help; text-decoration: none; }
+a.intra-dot { cursor: pointer; }
+a.intra-dot:hover { color: #7700bb; }
+.cpd-legend {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 4px;
+    display: inline-block;
+    padding: 6px 10px;
+    margin-bottom: 1em;
+    font-size: 0.9em;
+}
+
+</style>
+</head>
+<body>
+<button class="toggle" onclick="toggleTheme()">🌙 Toggle Theme</button>
+<h1>lib/App/Access2CSV.pm</h1>
+<div class="nav"><a href="Access2CSV/I18N.pm.html">⬅ Previous</a> <a href="../../../index.html">Index</a>
+ <a href="Access2CSV/Exporter.pm.html">Next ➡</a></div><div class='summary'>
+<strong>Structural Coverage (Approximate)</strong><p>
+TER1 (Statement): 98.81%<br>
+TER2 (Branch): 92.59%<br>
+TER3 (LCSAJ): 100.0% (7/7)<br>
+Approximate LCSAJ segments: 55<br>
+</div>
+
+    <div class="legend">
+        <h3>LCSAJ Legend</h3>
+
+        <p>
+        <span class="lcsaj-dot">●</span>
+        <b>Covered</b> — this LCSAJ path was executed during testing.
+        </p>
+
+        <p>
+        <span class="lcsaj-dot-uncovered">●</span>
+        <b>Not covered</b> — this LCSAJ path was never executed. These are the paths to focus on.
+        </p>
+
+        <p>
+        Multiple dots on a line indicate that multiple control-flow paths begin at that line.
+        Hovering over any dot shows:
+        </p>
+
+        <pre>
+        start → end → jump
+        </pre>
+
+        <ul>
+        <li><b>start</b> – first line of the linear sequence</li>
+        <li><b>end</b> – last line before control flow changes</li>
+        <li><b>jump</b> – line execution jumps to next</li>
+        </ul>
+
+        <p>
+        Uncovered paths show <b>[NOT COVERED]</b> in the tooltip.
+	</p>
+    </div>
+
+		<div class="legend">
+			<h3>Mutant Testing Legend</h3>
+			<span class="legend-box survived-1"></span> Survived (tests missed this)
+			<span class="legend-box killed"></span> Killed (tests detected this)
+			<span class="legend-box none"></span> No mutation
+		</div>
+	<pre>
+<span class="">    1: package App::Access2CSV;
+</span><span class="">    2: 
+</span><span class="">    3: use strict;
+</span><span class="">    4: use warnings;
+</span><span class="">    5: use autodie qw(:all);
+</span><span class="">    6: 
+</span><span class="">    7: # Sub::Private must be in enforce mode before it is loaded, so that
+</span><span class="">    8: # private class methods still work through $class-&gt;method dispatch
+</span><span class="">    9: BEGIN { $Sub::Private::config{mode} = &#39;enforce&#39; }
+</span><span class="">   10: 
+</span><span class="">   11: # Inherit i18n() and the protected _croak_i18n/_carp_i18n helpers
+</span><span class="">   12: use parent &#39;App::Access2CSV::I18N&#39;;
+</span><span class="">   13: 
+</span><span class="">   14: use App::Access2CSV::Exporter;
+</span><span class="">   15: use Errno qw(EISDIR);
+</span><span class="">   16: use Fcntl qw(O_APPEND O_CREAT O_WRONLY);
+</span><span class="">   17: use File::Temp;
+</span><span class="">   18: use Getopt::Long qw(GetOptionsFromArray);
+</span><span class="">   19: use IO::Handle;
+</span><span class="">   20: use Log::Abstraction;
+</span><span class="">   21: use Pod::Usage qw(pod2usage);
+</span><span class="">   22: use Readonly;
+</span><span class="">   23: use Return::Set qw(set_return);
+</span><span class="">   24: use Scalar::Util qw(blessed);
+</span><span class="">   25: use Sub::Private;
+</span><span class="">   26: 
+</span><span class="">   27: our $VERSION = &#39;0.001.1&#39;;
+</span><span class="">   28: 
+</span><span class="">   29: # ---------------------------------------------------------------------
+</span><span class="">   30: # Roadmap (from the pre-release gap analysis)
+</span><span class="">   31: #
+</span><span class="">   32: # Features
+</span><span class="">   33: # TODO: Pass mdbtools&#39; CSV options through: --delimiter, --quote,
+</span><span class="">   34: #	--date-format, --no-header, binary column handling (mdb-export&#39;s
+</span><span class="">   35: #	-d, -q, -D, -H and -b).
+</span><span class="">   36: # TODO: --schema: write each table&#39;s definition next to its data, using
+</span><span class="">   37: #	mdb-schema.
+</span><span class="">   38: # TODO: Export one table to standard output (--table X --output -), for
+</span><span class="">   39: #	use in pipes.
+</span><span class="">   40: # TODO: --gzip, or a single ZIP file holding all the CSV files.
+</span><span class="">   41: # TODO: More output formats: JSON Lines, and SQL INSERT statements
+</span><span class="">   42: #	(mdb-export -I).
+</span><span class="">   43: # TODO: --jobs N: export several tables at once.  Starting one mdbtools
+</span><span class="">   44: #	process per table is the main cost of a run.
+</span><span class="">   45: # TODO: A second back end using ODBC (DBD::ODBC with the Microsoft Access
+</span><span class="">   46: #	driver), so Windows does not need mdbtools.
+</span><span class="">   47: # TODO: Ship at least one real translation (e.g. German) to prove the
+</span><span class="">   48: #	message catalog end to end.
+</span><span class="">   49: # TODO: Read settings from a configuration file via Object::Configure;
+</span><span class="">   50: #	%DEFAULTS is already laid out for it.
+</span><span class="">   51: # TODO: Optionally exit 130 on Ctrl-C (the shell convention), not 3.
+</span><span class="">   52: #
+</span><span class="">   53: # Technical debt
+</span><span class="">   54: # TODO: Sub::Private/Sub::Protected hide the real subs from Devel::Cover
+</span><span class="">   55: #	(worked around by the CHECK block in I18N.pm) and refuse
+</span><span class="">   56: #	Test::Mockingbird hooks unless $Sub::*::BYPASS is set.  Fix both in
+</span><span class="">   57: #	Sub::Private/Sub::Protected, then drop the workaround.
+</span><span class="">   58: # TODO: Remove the IO::Handle::flush workaround in t/edge_cases.t once the
+</span><span class="">   59: #	Test::Mockingbird fix for mocking inherited methods is released.
+</span><span class="">   60: # TODO: IPC::Run3 does not reveal the child&#39;s process ID, so after SIGTERM
+</span><span class="">   61: #	the running mdb-export is not stopped.  Moving to IPC::Run or
+</span><span class="">   62: #	IPC::Open3 would allow that, and streaming for --jobs.
+</span><span class="">   63: # TODO: I18N.pm also holds helpers unrelated to messages (_printable,
+</span><span class="">   64: #	_interrupt_signals, the coverage CHECK block); move them to a small
+</span><span class="">   65: #	shared module, and remove the duplicated control-character patterns
+</span><span class="">   66: #	(I18N.pm and Exporter.pm) at the same time.
+</span><span class="">   67: # TODO: The test files repeat the same helpers (slurp, new_database, cli,
+</span><span class="">   68: #	stand-in set-up); a shared t/lib helper module would shrink them and
+</span><span class="">   69: #	remove most Windows skips in one place.
+</span><span class="">   70: # TODO: Tests read exporter internals ($e-&gt;{show_counts}, {used_names});
+</span><span class="">   71: #	small read-only accessors would make refactoring safer.
+</span><span class="">   72: # ---------------------------------------------------------------------
+</span><span class="">   73: 
+</span><span class="">   74: # Stop Carp from reporting errors against the access-control wrappers
+</span><span class="">   75: our @CARP_NOT = qw(Sub::Private Sub::Protected App::Access2CSV::I18N);
+</span><span class="">   76: 
+</span><span class="">   77: # Exit statuses, documented in the POD below
+</span><span class="">   78: Readonly::Scalar my $EXIT_OK      =&gt; 0;
+</span><span class="">   79: Readonly::Scalar my $EXIT_FAILURE =&gt; 1;
+</span><span class="">   80: Readonly::Scalar my $EXIT_USAGE   =&gt; 2;
+</span><span class="">   81: Readonly::Scalar my $EXIT_FATAL   =&gt; 3;
+</span><span class="">   82: 
+</span><span class="">   83: # Pod::Usage verbosity levels for --help and --man, and for usage errors
+</span><span class="">   84: Readonly::Scalar my $POD_SYNOPSIS =&gt; 0;
+</span><span class="">   85: Readonly::Scalar my $POD_OPTIONS  =&gt; 1;
+</span><span class="">   86: Readonly::Scalar my $POD_FULL     =&gt; 2;
+</span><span class="">   87: 
+</span><span class="">   88: # The database name that means &quot;read it from standard input&quot;
+</span><span class="">   89: Readonly::Scalar my $STDIN_NAME =&gt; &#39;-&#39;;
+</span><span class="">   90: 
+</span><span class="">   91: # Standard input is copied, in chunks of this many bytes, to a private
+</span><span class="">   92: # temporary file named from this template (mdbtools need a real file)
+</span><span class="">   93: Readonly::Scalar my $READ_CHUNK     =&gt; 65_536;
+</span><span class="">   94: Readonly::Scalar my $STDIN_TEMPLATE =&gt; &#39;access2csv-stdin-XXXXXX&#39;;
+</span><span class="">   95: 
+</span><span class="">   96: # Log levels: --verbose adds the debug messages
+</span><span class="">   97: Readonly::Scalar my $LOG_LEVEL         =&gt; &#39;info&#39;;
+</span><span class="">   98: Readonly::Scalar my $LOG_LEVEL_VERBOSE =&gt; &#39;debug&#39;;
+</span><span class="">   99: 
+</span><span class="">  100: # Command-line defaults; the flat layout is compatible with Object::Configure
+</span><span class="">  101: Readonly::Hash my %DEFAULTS =&gt; (
+</span><span class="">  102: 	output_dir  =&gt; &#39;.&#39;,
+</span><span class="">  103: 	overwrite   =&gt; 0,
+</span><span class="">  104: 	verbose     =&gt; 0,
+</span><span class="">  105: 	dry_run     =&gt; 0,
+</span><span class="">  106: 	show_counts =&gt; 0,
+</span><span class="">  107: 	progress    =&gt; 1,
+</span><span class="">  108: 	encoding    =&gt; &#39;utf8&#39;,
+</span><span class="">  109: 	log         =&gt; &#39;access2csv.log&#39;,
+</span><span class="">  110: );
+</span><span class="">  111: 
+</span><span class="">  112: =encoding utf8
+</span><span class="">  113: 
+</span><span class="">  114: =head1 NAME
+</span><span class="">  115: 
+</span><span class="">  116: App::Access2CSV - Export the tables of a Microsoft Access database to CSV files
+</span><span class="">  117: 
+</span><span class="">  118: =head1 VERSION
+</span><span class="">  119: 
+</span><span class="">  120: Version 0.001.1
+</span><span class="">  121: 
+</span><span class="">  122: =head1 SYNOPSIS
+</span><span class="">  123: 
+</span><span class="">  124: 	# Export every table to the current directory
+</span><span class="">  125: 	access2csv shop.accdb
+</span><span class="">  126: 
+</span><span class="">  127: 	# See what would be written, with row counts, without writing anything
+</span><span class="">  128: 	access2csv --dry-run --show-counts shop.accdb
+</span><span class="">  129: 
+</span><span class="">  130: 	# Export only two tables, into a directory called &quot;exports&quot;
+</span><span class="">  131: 	access2csv --output-dir exports --table Customers --table Orders shop.mdb
+</span><span class="">  132: 
+</span><span class="">  133: 	# Make files that Excel opens correctly, replace old files, no log file
+</span><span class="">  134: 	access2csv --encoding utf8-bom --overwrite --no-log shop.accdb
+</span><span class="">  135: 
+</span><span class="">  136: 	# Read the database from standard input (&quot;-&quot;), e.g. from a download
+</span><span class="">  137: 	curl -s https://example.com/shop.accdb | access2csv --output-dir exports -
+</span><span class="">  138: 
+</span><span class="">  139: 	# Nightly job: quiet, with a log in a fixed place, and stop on failure
+</span><span class="">  140: 	access2csv --no-progress --log /var/log/access2csv.log \
+</span><span class="">  141: 		--output-dir /srv/exports --overwrite shop.accdb || exit 1
+</span><span class="">  142: 
+</span><span class="">  143: =head1 DESCRIPTION
+</span><span class="">  144: 
+</span><span class="">  145: Microsoft Access keeps its data in C&lt;.mdb&gt; or C&lt;.accdb&gt; files.
+</span><span class="">  146: C&lt;access2csv&gt; reads one of these files and writes one CSV file
+</span><span class="">  147: (comma-separated values, a plain-text table) for each table in it.
+</span><span class="">  148: 
+</span><span class="">  149: It does not read the Access file itself.  It runs three small programs
+</span><span class="">  150: from the free B&lt;mdbtools&gt; package:
+</span><span class="">  151: 
+</span><span class="">  152: =over 4
+</span><span class="">  153: 
+</span><span class="">  154: =item * C&lt;mdb-tables&gt; - to get the list of tables
+</span><span class="">  155: 
+</span><span class="">  156: =item * C&lt;mdb-export&gt; - to get the data of each table as CSV
+</span><span class="">  157: 
+</span><span class="">  158: =item * C&lt;mdb-count&gt; - to count rows (only when you use B&lt;--show-counts&gt;)
+</span><span class="">  159: 
+</span><span class="">  160: =back
+</span><span class="">  161: 
+</span><span class="">  162: These programs must be installed and must be in your C&lt;PATH&gt;.
+</span><span class="">  163: 
+</span><span class="">  164: Access also keeps its own internal tables in the file.  Their names start
+</span><span class="">  165: with C&lt;MSys&gt;, C&lt;USys&gt; or C&lt;~&gt;.  They are skipped.
+</span><span class="">  166: 
+</span><span class="">  167: =head2 How the CSV files are named
+</span><span class="">  168: 
+</span><span class="">  169: Each file has the name of its table plus C&lt;.csv&gt;, for example
+</span><span class="">  170: C&lt;Orders.csv&gt;.  Some characters are not allowed in file names on some
+</span><span class="">  171: computers (C&lt;&lt; &lt; &gt; : &quot; / \ | ? * &gt;&gt; and control characters).  They are
+</span><span class="">  172: changed to C&lt;_&gt;, and so are invisible text-direction controls (such as
+</span><span class="">  173: U+202E, &quot;right-to-left override&quot;), which could make a file name look
+</span><span class="">  174: like something else.  Bytes that are not valid UTF-8 (only a damaged
+</span><span class="">  175: database has them, and macOS cannot store them in a file name) are also
+</span><span class="">  176: changed to C&lt;_&gt;.  Spaces and dots at the end, and spaces at the start,
+</span><span class="">  177: are removed.  A name such as C&lt;CON&gt; or C&lt;NUL&gt; (reserved on Windows) gets a
+</span><span class="">  178: C&lt;_&gt; in front.  An empty name becomes C&lt;unnamed&gt;.
+</span><span class="">  179: 
+</span><span class="">  180: Access names are at most 64 characters, so a longer name can only come
+</span><span class="">  181: from a damaged database.  It is shortened to 64 characters (and to 240
+</span><span class="">  182: bytes, to fit the file name limit of most systems), without cutting a
+</span><span class="">  183: character in half.
+</span><span class="">  184: 
+</span><span class="">  185: If two tables would get the same file name, the second one gets C&lt;_2&gt;,
+</span><span class="">  186: the third C&lt;_3&gt;, and so on.  Upper and lower case count as the same here,
+</span><span class="">  187: because Windows and macOS treat C&lt;Orders.csv&gt; and C&lt;ORDERS.csv&gt; as one file.
+</span><span class="">  188: 
+</span><span class="">  189: =head2 Reading the database from standard input
+</span><span class="">  190: 
+</span><span class="">  191: If the database name is C&lt;-&gt;, the database is read from standard input
+</span><span class="">  192: instead of a file, so it can be piped in.  mdbtools can only read a real
+</span><span class="">  193: file, so the data is first copied to a private temporary file (readable
+</span><span class="">  194: by you only) in the temporary directory (C&lt;TMPDIR&gt;, or F&lt;/tmp&gt;), and that
+</span><span class="">  195: copy is deleted when the program ends - whether it succeeds, fails or is
+</span><span class="">  196: interrupted.
+</span><span class="">  197: 
+</span><span class="">  198: C&lt;-&gt; is refused if standard input is a terminal (there is nothing to
+</span><span class="">  199: read but the keyboard), and a directory or empty input is an error.  To use
+</span><span class="">  200: a file that is really called C&lt;-&gt;, write F&lt;./-&gt;.
+</span><span class="">  201: 
+</span><span class="">  202: =head2 How files are written
+</span><span class="">  203: 
+</span><span class="">  204: Each file is first written to a hidden temporary file (its name starts
+</span><span class="">  205: with C&lt;.access2csv-&gt;) in the output directory.  Only when it is complete
+</span><span class="">  206: is it renamed to its real name.  So if something goes wrong, you never
+</span><span class="">  207: get a half-written CSV file, and an old file is only replaced by a
+</span><span class="">  208: complete new one.
+</span><span class="">  209: 
+</span><span class="">  210: =head1 REQUIREMENTS
+</span><span class="">  211: 
+</span><span class="">  212: The mdbtools programs C&lt;mdb-tables&gt; and C&lt;mdb-export&gt; must be installed
+</span><span class="">  213: and in your C&lt;PATH&gt;; C&lt;mdb-count&gt; is needed only for B&lt;--show-counts&gt;.
+</span><span class="">  214: They are not Perl modules, so the CPAN installer cannot install them for
+</span><span class="">  215: you.  Install them with your system&#39;s package manager, for example:
+</span><span class="">  216: 
+</span><span class="">  217: 	sudo apt install mdbtools       # Debian, Ubuntu
+</span><span class="">  218: 	sudo dnf install mdbtools       # Fedora
+</span><span class="">  219: 	brew install mdbtools           # macOS (Homebrew)
+</span><span class="">  220: 	pacman -S mingw-w64-x86_64-mdbtools   # Windows (MSYS2)
+</span><span class="">  221: 
+</span><span class="">  222: Without them the program stops with &quot;Required program not found in
+</span><span class="">  223: PATH&quot;.  Project home: L&lt;https://github.com/mdbtools/mdbtools&gt;.
+</span><span class="">  224: 
+</span><span class="">  225: =head1 USING FROM PERL
+</span><span class="">  226: 
+</span><span class="">  227: The program is a very thin wrapper.  You can call the same code from Perl:
+</span><span class="">  228: 
+</span><span class="">  229: 	use App::Access2CSV;
+</span><span class="">  230: 
+</span><span class="">  231: 	my $status = App::Access2CSV-&gt;run(&#39;--no-log&#39;, &#39;--output-dir&#39;, &#39;out&#39;, &#39;shop.accdb&#39;);
+</span><span class="">  232: 
+</span><span class="">  233: For more control, use L&lt;App::Access2CSV::Exporter&gt; directly.
+</span><span class="">  234: 
+</span><span class="">  235: =head1 OPTIONS
+</span><span class="">  236: 
+</span><span class="">  237: =over 4
+</span><span class="">  238: 
+</span><span class="">  239: =item B&lt;--output-dir&gt; I&lt;DIR&gt;
+</span><span class="">  240: 
+</span><span class="">  241: The directory to write the CSV files to.  It is created if it does not exist.
+</span><span class="">  242: Default: the directory.
+</span><span class="">  243: 
+</span><span class="">  244: =item B&lt;--table&gt; I&lt;NAME&gt;
+</span><span class="">  245: 
+</span><span class="">  246: Export only this table.  You can use this option more than once.
+</span><span class="">  247: Names must match exactly, including upper and lower case.  A name that is
+</span><span class="">  248: not in the database gives a warning.
+</span><span class="">  249: 
+</span><span class="">  250: =item B&lt;--overwrite&gt;
+</span><span class="">  251: 
+</span><span class="">  252: Replace CSV files that already exist.  Without this option, a table whose
+</span><span class="">  253: CSV file already exists is not exported, and it counts as a failure.
+</span><span class="">  254: 
+</span><span class="">  255: =item B&lt;--verbose&gt;
+</span><span class="">  256: 
+</span><span class="">  257: Write more detail to the log (where each mdbtools program was found).
+</span><span class="">  258: Also show the Perl file and line number in fatal error messages.
+</span><span class="">  259: 
+</span><span class="">  260: =item B&lt;--dry-run&gt;
+</span><span class="">  261: 
+</span><span class="">  262: Only print a list of the tables and the file names they would get.
+</span><span class="">  263: Nothing is written.  The output directory is not created.
+</span><span class="">  264: 
+</span><span class="">  265: =item B&lt;--show-counts&gt;
+</span><span class="">  266: 
+</span><span class="">  267: Show the number of rows of each table: in the dry-run list, and in the
+</span><span class="">  268: log.  This needs C&lt;mdb-count&gt;.  Without it you get a warning, and the
+</span><span class="">  269: export goes on without counts.
+</span><span class="">  270: 
+</span><span class="">  271: =item B&lt;--no-progress&gt;
+</span><span class="">  272: 
+</span><span class="">  273: Do not print the C&lt;[1/5] Customers&gt; progress lines.  (These lines go to
+</span><span class="">  274: standard error, not standard output.)
+</span><span class="">  275: 
+</span><span class="">  276: =item B&lt;--encoding&gt; I&lt;utf8|utf8-bom|cp1252&gt;
+</span><span class="">  277: 
+</span><span class="">  278: The character encoding of the CSV files.  See L&lt;/ENCODING&gt;.
+</span><span class="">  279: Default: C&lt;utf8&gt;.
+</span><span class="">  280: 
+</span><span class="">  281: =item B&lt;--log&gt; I&lt;FILE&gt;
+</span><span class="">  282: 
+</span><span class="">  283: Add log messages to the end of I&lt;FILE&gt;.  Default: F&lt;access2csv.log&gt; in
+</span><span class="">  284: the directory.  An empty name (C&lt;--log &#39;&#39;&gt;) means no log.  I&lt;FILE&gt;
+</span><span class="">  285: must not be a symbolic link (see L&lt;/SECURITY&gt;).
+</span><span class="">  286: 
+</span><span class="">  287: =item B&lt;--no-log&gt;
+</span><span class="">  288: 
+</span><span class="">  289: Do not write a log file.
+</span><span class="">  290: 
+</span><span class="">  291: =item B&lt;--help&gt;, B&lt;-h&gt;
+</span><span class="">  292: 
+</span><span class="">  293: Print the synopsis and the options, then stop.
+</span><span class="">  294: 
+</span><span class="">  295: =item B&lt;--man&gt;
+</span><span class="">  296: 
+</span><span class="">  297: Print this whole manual, then stop.
+</span><span class="">  298: 
+</span><span class="">  299: =item B&lt;--version&gt;
+</span><span class="">  300: 
+</span><span class="">  301: Print the version (&quot;access2csv version 0.001.1&quot;), then stop.
+</span><span class="">  302: 
+</span><span class="">  303: =back
+</span><span class="">  304: 
+</span><span class="">  305: =head1 EXIT STATUS
+</span><span class="">  306: 
+</span><span class="">  307: The program ends with one of these numbers.  Scripts can test it.
+</span><span class="">  308: 
+</span><span class="">  309: 	0  Every selected table was exported.  Also used for --dry-run,
+</span><span class="">  310: 	   --help, --man and --version.
+</span><span class="">  311: 	1  At least one table was not exported.  The other tables were.
+</span><span class="">  312: 	2  The command line was wrong, for example an unknown option, an
+</span><span class="">  313: 	   invalid value (--encoding latin1), no database name, or &quot;-&quot; while
+</span><span class="">  314: 	   standard input is a terminal.  Nothing has been done.
+</span><span class="">  315: 	3  A fatal error happened before any table was exported, for example
+</span><span class="">  316: 	   the database does not exist or mdbtools is not installed.
+</span><span class="">  317: 
+</span><span class="">  318: =head1 ENCODING
+</span><span class="">  319: 
+</span><span class="">  320: =head2 The data in the CSV files
+</span><span class="">  321: 
+</span><span class="">  322: mdbtools gives the table data as UTF-8, the encoding that can hold every
+</span><span class="">  323: character, including accented letters, Chinese and Japanese text, and
+</span><span class="">  324: emoji.
+</span><span class="">  325: 
+</span><span class="">  326: =over 4
+</span><span class="">  327: 
+</span><span class="">  328: =item * C&lt;utf8&gt; (the default) - the data is copied exactly as mdbtools
+</span><span class="">  329: gives it.  Every character, including emoji, is kept.
+</span><span class="">  330: 
+</span><span class="">  331: =item * C&lt;utf8-bom&gt; - the same, plus three bytes at the very start of each
+</span><span class="">  332: file (a &quot;byte order mark&quot;).  These bytes tell Microsoft Excel that the file
+</span><span class="">  333: is UTF-8.  Without them, Excel may show accented letters wrongly.  Some
+</span><span class="">  334: other programs show the mark as strange characters in the first column
+</span><span class="">  335: name.
+</span><span class="">  336: 
+</span><span class="">  337: =item * C&lt;cp1252&gt; - Windows-1252, an old Western European encoding.  It has
+</span><span class="">  338: only 256 characters: English letters, most Western European accented
+</span><span class="">  339: letters, and a few symbols such as the Euro sign.  It has no Greek,
+</span><span class="">  340: Cyrillic, Chinese, Japanese or emoji.  If a table contains a character
+</span><span class="">  341: that Windows-1252 cannot hold, that table is B&lt;not&gt; exported, and the
+</span><span class="">  342: error message gives the line number.  Nothing is silently replaced.
+</span><span class="">  343: 
+</span><span class="">  344: =back
+</span><span class="">  345: 
+</span><span class="">  346: =head2 Names on the command line
+</span><span class="">  347: 
+</span><span class="">  348: Database paths, directory names, log file names and table names are used
+</span><span class="">  349: exactly as the operating system gives them to the program (as bytes).
+</span><span class="">  350: On Linux and macOS, where the terminal uses UTF-8, names with accented
+</span><span class="">  351: letters, non-Latin scripts and emoji work.  On Windows, the command line
+</span><span class="">  352: uses the system code page, so names outside that code page may not work.
+</span><span class="">  353: 
+</span><span class="">  354: =head2 Messages
+</span><span class="">  355: 
+</span><span class="">  356: All messages that the program prints and logs are in plain ASCII English.
+</span><span class="">  357: 
+</span><span class="">  358: =head1 ENVIRONMENT
+</span><span class="">  359: 
+</span><span class="">  360: =over 4
+</span><span class="">  361: 
+</span><span class="">  362: =item C&lt;PATH&gt;
+</span><span class="">  363: 
+</span><span class="">  364: Used to find C&lt;mdb-tables&gt;, C&lt;mdb-export&gt; and C&lt;mdb-count&gt;.  Only
+</span><span class="">  365: absolute directories in C&lt;PATH&gt; are used: relative entries such as C&lt;.&gt; are
+</span><span class="">  366: ignored, so a program planted in the directory is never run.
+</span><span class="">  367: 
+</span><span class="">  368: =item C&lt;LANGUAGE&gt;, C&lt;LC_ALL&gt;, C&lt;LC_MESSAGES&gt;, C&lt;LANG&gt;
+</span><span class="">  369: 
+</span><span class="">  370: Choose the language of messages (see L&lt;App::Access2CSV::I18N&gt;).  Only the
+</span><span class="">  371: language code at the start is used; any other value means English.
+</span><span class="">  372: 
+</span><span class="">  373: =item C&lt;TMPDIR&gt;
+</span><span class="">  374: 
+</span><span class="">  375: Where a database read from standard input (C&lt;-&gt;) is copied while it is
+</span><span class="">  376: exported.  Default: F&lt;/tmp&gt;.
+</span><span class="">  377: 
+</span><span class="">  378: =item C&lt;MDB_ICONV&gt;
+</span><span class="">  379: 
+</span><span class="">  380: Not read by this program, but by mdbtools: it sets the character set
+</span><span class="">  381: mdbtools converts to.  Leave it unset, so that the output is UTF-8.
+</span><span class="">  382: 
+</span><span class="">  383: =back
+</span><span class="">  384: 
+</span><span class="">  385: =head1 SECURITY
+</span><span class="">  386: 
+</span><span class="">  387: The program treats the database as untrusted: an Access file received
+</span><span class="">  388: from someone else may contain table names and data designed to cause
+</span><span class="">  389: harm.
+</span><span class="">  390: 
+</span><span class="">  391: =over 4
+</span><span class="">  392: 
+</span><span class="">  393: =item * B&lt;No shell, no option injection.&gt;  Programs are run directly
+</span><span class="">  394: (never through a shell), and table and file names are passed after a
+</span><span class="">  395: C&lt;--&gt; marker, so names containing C&lt;; | $( ) `&gt; or starting with C&lt;-&gt;
+</span><span class="">  396: are only ever names.
+</span><span class="">  397: 
+</span><span class="">  398: =item * B&lt;No planted programs.&gt;  Relative C&lt;PATH&gt; entries are ignored
+</span><span class="">  399: (see L&lt;/ENVIRONMENT&gt;).  The mdbtools programs are started with a cleaned
+</span><span class="">  400: environment: C&lt;PATH&gt; holds only absolute directories, and C&lt;IFS&gt;, C&lt;CDPATH&gt;,
+</span><span class="">  401: C&lt;ENV&gt; and C&lt;BASH_ENV&gt; are removed.
+</span><span class="">  402: 
+</span><span class="">  403: =item * B&lt;Taint mode.&gt;  The program runs under Perl&#39;s taint mode
+</span><span class="">  404: (C&lt;perl -T&gt;).  Every outside value - the database path, table names,
+</span><span class="">  405: C&lt;--output-dir&gt;, C&lt;--log&gt; and the program paths found in C&lt;PATH&gt; - is
+</span><span class="">  406: checked first and only then marked as safe.  Under C&lt;-T&gt;, Perl also
+</span><span class="">  407: refuses to start mdbtools while C&lt;PATH&gt; contains a directory other users can
+</span><span class="">  408: write to; the program then stops with &quot;Insecure directory in
+</span><span class="">  409: $ENV{PATH}&quot;.
+</span><span class="">  410: 
+</span><span class="">  411: =item * B&lt;Private copies of piped input.&gt;  A database read from standard
+</span><span class="">  412: input is copied with L&lt;File::Temp&gt; (a new, unpredictable name, readable
+</span><span class="">  413: by you only) and deleted when the program ends, also after an error or
+</span><span class="">  414: an interruption.
+</span><span class="">  415: 
+</span><span class="">  416: =item * B&lt;Safe file names.&gt;  Table names cannot place a file outside the
+</span><span class="">  417: output directory, and control characters - including invisible
+</span><span class="">  418: text-direction controls and C1 controls - are replaced by C&lt;_&gt;.
+</span><span class="">  419: 
+</span><span class="">  420: =item * B&lt;Safe terminal and log output.&gt;  Table names and mdbtools error
+</span><span class="">  421: text are printed with control characters shown as escapes such as
+</span><span class="">  422: C&lt;\x1B&gt;.  So a table name cannot retitle or clear your terminal, hide
+</span><span class="">  423: text, or forge lines in the log.
+</span><span class="">  424: 
+</span><span class="">  425: =item * B&lt;No writing through symbolic links.&gt;  If the log file is a
+</span><span class="">  426: symbolic link (for example one planted in a shared directory such as
+</span><span class="">  427: F&lt;/tmp&gt;), the program stops instead of writing to the file it points at.
+</span><span class="">  428: Existing CSV files that are links are replaced, never written through.
+</span><span class="">  429: 
+</span><span class="">  430: =item * B&lt;Spreadsheet formulas are NOT neutralised.&gt;  A value such as
+</span><span class="">  431: C&lt;=cmd|&#39; /C calc&#39;!A0&gt; is copied into the CSV exactly as it is in the
+</span><span class="">  432: database, because changing data would corrupt genuine values.  Some
+</span><span class="">  433: spreadsheet programs run such formulas when a CSV is opened.  Do not open
+</span><span class="">  434: CSV files exported from an untrusted database in a spreadsheet without
+</span><span class="">  435: checking them, or import them as text.
+</span><span class="">  436: 
+</span><span class="">  437: =back
+</span><span class="">  438: 
+</span><span class="">  439: =head1 COMMON PITFALLS
+</span><span class="">  440: 
+</span><span class="">  441: =over 4
+</span><span class="">  442: 
+</span><span class="">  443: =item * B&lt;A log file appears in the directory directory.&gt;  By default the log is
+</span><span class="">  444: F&lt;access2csv.log&gt; in the directory you run the program from.  Use B&lt;--log&gt; to
+</span><span class="">  445: choose another place, or B&lt;--no-log&gt;.
+</span><span class="">  446: 
+</span><span class="">  447: =item * B&lt;The second run fails.&gt;  If the CSV files already exist, each table
+</span><span class="">  448: fails (exit status 1) unless you give B&lt;--overwrite&gt;.
+</span><span class="">  449: 
+</span><span class="">  450: =item * B&lt;--table does not find my table.&gt;  Table names are case-sensitive:
+</span><span class="">  451: C&lt;--table orders&gt; does not match C&lt;Orders&gt;.  Use B&lt;--dry-run&gt; to see the
+</span><span class="">  452: exact names.
+</span><span class="">  453: 
+</span><span class="">  454: =item * B&lt;A file is called Orders_2.csv.&gt;  Two tables had names that give
+</span><span class="">  455: the same file name (for example C&lt;Orders&gt; and C&lt;ORDERS&gt;, or C&lt;A/B&gt; and
+</span><span class="">  456: C&lt;A:B&gt;).
+</span><span class="">  457: 
+</span><span class="">  458: =item * B&lt;Progress lines appear even though I redirected the output.&gt;
+</span><span class="">  459: Progress lines go to standard error.  Use B&lt;--no-progress&gt;, or redirect
+</span><span class="">  460: standard error too (C&lt;2E&lt;gt&gt;/dev/null&gt;).
+</span><span class="">  461: 
+</span><span class="">  462: =item * B&lt;run() does not end the program.&gt;  When calling from Perl,
+</span><span class="">  463: C&lt;&lt; App::Access2CSV-&gt;run(...) &gt;&gt; returns the exit status.  It does not
+</span><span class="">  464: call C&lt;exit&gt;.  Write C&lt;&lt; exit App::Access2CSV-&gt;run(@ARGV) &gt;&gt; if you want
+</span><span class="">  465: the program to end.
+</span><span class="">  466: 
+</span><span class="">  467: =item * B&lt;Pass a list, not an array reference.&gt;  Write
+</span><span class="">  468: C&lt;&lt; App::Access2CSV-&gt;run(@args) &gt;&gt;, not C&lt;&lt; App::Access2CSV-&gt;run(\@args) &gt;&gt;.
+</span><span class="">  469: 
+</span><span class="">  470: =item * B&lt;A file called &quot;-&quot;.&gt;  C&lt;-&gt; means standard input, even after
+</span><span class="">  471: C&lt;--&gt;.  Write F&lt;./-&gt; for a file with that name.
+</span><span class="">  472: 
+</span><span class="">  473: =item * B&lt;Piped databases need temporary space.&gt;  The whole database is
+</span><span class="">  474: copied to the temporary directory first; if that directory is small, set
+</span><span class="">  475: C&lt;TMPDIR&gt; to one with room.
+</span><span class="">  476: 
+</span><span class="">  477: =back
+</span><span class="">  478: 
+</span><span class="">  479: =head1 METHODS
+</span><span class="">  480: 
+</span><span class="">  481: =head2 run
+</span><span class="">  482: 
+</span><span class="">  483: =head3 Purpose
+</span><span class="">  484: 
+</span><span class="">  485: This is the whole C&lt;access2csv&gt; program.  It reads the command-line
+</span><span class="">  486: options, opens the log, and runs an L&lt;App::Access2CSV::Exporter&gt;.
+</span><span class="">  487: 
+</span><span class="">  488: =head3 Arguments
+</span><span class="">  489: 
+</span><span class="">  490: The command-line arguments, as a list of strings (normally C&lt;@ARGV&gt;).
+</span><span class="">  491: Your array is copied first, so it is not changed.
+</span><span class="">  492: 
+</span><span class="">  493: =head3 Returns
+</span><span class="">  494: 
+</span><span class="">  495: A number from 0 to 3, as described in L&lt;/EXIT STATUS&gt;.
+</span><span class="">  496: C&lt;run&gt; never calls C&lt;exit&gt; itself.
+</span><span class="">  497: 
+</span><span class="">  498: =head3 Side Effects
+</span><span class="">  499: 
+</span><span class="">  500: =over 4
+</span><span class="">  501: 
+</span><span class="">  502: =item * Everything that L&lt;App::Access2CSV::Exporter/run&gt; does: it creates
+</span><span class="">  503: the output directory, writes CSV files, and prints progress to standard error.
+</span><span class="">  504: 
+</span><span class="">  505: =item * It prints help or usage text (help to standard output, usage errors
+</span><span class="">  506: to standard error).
+</span><span class="">  507: 
+</span><span class="">  508: =item * It prints a fatal error, if there is one, to standard error as one
+</span><span class="">  509: line that starts with C&lt;access2csv:&gt;.
+</span><span class="">  510: 
+</span><span class="">  511: =item * It creates or adds to the log file, unless logging is off.
+</span><span class="">  512: 
+</span><span class="">  513: =item * It leaves your C&lt;$@&gt;, C&lt;$!&gt;, C&lt;$_&gt; and any pending C&lt;alarm&gt; as
+</span><span class="">  514: they were.
+</span><span class="">  515: 
+</span><span class="">  516: =back
+</span><span class="">  517: 
+</span><span class="">  518: =head3 Usage
+</span><span class="">  519: 
+</span><span class="">  520: 	exit App::Access2CSV-&gt;run(@ARGV);
+</span><span class="">  521: 
+</span><span class="">  522: =head3 EXAMPLE
+</span><span class="">  523: 
+</span><span class="">  524: 	use App::Access2CSV;
+</span><span class="">  525: 
+</span><span class="">  526: 	# Export to ./out without a log file, then check what happened
+</span><span class="">  527: 	my $status = App::Access2CSV-&gt;run(&#39;--output-dir&#39;, &#39;out&#39;, &#39;--no-log&#39;, &#39;shop.accdb&#39;);
+</span><span class="">  528: 
+</span><span class="">  529: 	if($status == 0) {
+</span><span class="">  530: 		print &quot;All tables were exported\n&quot;;
+</span><span class="">  531: 	} elsif($status == 1) {
+</span><span class="">  532: 		print &quot;Some tables could not be exported\n&quot;;
+</span><span class="">  533: 	} elsif($status == 2) {
+</span><span class="">  534: 		print &quot;The arguments were wrong\n&quot;;
+</span><span class="">  535: 	} else {
+</span><span class="">  536: 		print &quot;Nothing was exported\n&quot;;
+</span><span class="">  537: 	}
+</span><span class="">  538: 
+</span><span class="">  539: =head3 API SPECIFICATION
+</span><span class="">  540: 
+</span><span class="">  541: =head4 Input
+</span><span class="">  542: 
+</span><span class="">  543: 	{
+</span><span class="">  544: 		argv =&gt; {
+</span><span class="">  545: 			type         =&gt; &#39;arrayref&#39;,
+</span><span class="">  546: 			optional     =&gt; 1,
+</span><span class="">  547: 			element_type =&gt; &#39;string&#39;,
+</span><span class="">  548: 			description  =&gt; &#39;Command-line arguments, passed as a list&#39;,
+</span><span class="">  549: 		},
+</span><span class="">  550: 	}
+</span><span class="">  551: 
+</span><span class="">  552: Valid and invalid values (tested in F&lt;t/domain.t&gt;):
+</span><span class="">  553: 
+</span><span class="">  554: 	database names  exactly 1; 0 or 2 or more give exit status 2.
+</span><span class="">  555: 	                &quot;-&quot; means standard input (exit 2 if it is a
+</span><span class="">  556: 	                terminal, 3 if it is empty or unreadable)
+</span><span class="">  557: 	--encoding      utf8, utf8-bom or cp1252; anything else gives exit 2
+</span><span class="">  558: 	--table         0 times (all tables), once, or many times; names
+</span><span class="">  559: 	                may be non-ASCII
+</span><span class="">  560: 	--log           a file name; &#39;&#39; means no log, like --no-log
+</span><span class="">  561: 
+</span><span class="">  562: =head4 Output
+</span><span class="">  563: 
+</span><span class="">  564: 	{
+</span><span class="">  565: 		type =&gt; &#39;integer&#39;,
+</span><span class="">  566: 		min  =&gt; 0,
+</span><span class="">  567: 		max  =&gt; 3,
+</span><span class="">  568: 	}
+</span><span class="">  569: 
+</span><span class="">  570: =head3 MESSAGES
+</span><span class="">  571: 
+</span><span class="">  572: 	+-------------------------------------+-------------------------------+------------------------------+
+</span><span class="">  573: 	| Message                             | Meaning                       | What to do                   |
+</span><span class="">  574: 	+-------------------------------------+-------------------------------+------------------------------+
+</span><span class="">  575: 	| Unknown option: X (exit 2)          | X is not an option of this    | See --help                   |
+</span><span class="">  576: 	|                                     | program                       |                              |
+</span><span class="">  577: 	| Option X requires an argument       | An option such as --log was   | Give a value after it        |
+</span><span class="">  578: 	|  (exit 2)                           | the last word                 |                              |
+</span><span class="">  579: 	| Invalid setting: REASON (exit 2)    | An option value is not        | Use a documented value (see  |
+</span><span class="">  580: 	|                                     | allowed, e.g. --encoding      | OPTIONS)                     |
+</span><span class="">  581: 	|                                     | latin1; REASON says which     |                              |
+</span><span class="">  582: 	| Missing database filename (exit 2)  | No database name was given,   | Give exactly one database    |
+</span><span class="">  583: 	|                                     | it was empty, or more than    |                              |
+</span><span class="">  584: 	|                                     | one was given                 |                              |
+</span><span class="">  585: 	| Standard input is a terminal: pipe  | &quot;-&quot; was given, but nothing is | Pipe the database in, or     |
+</span><span class="">  586: 	|  the database in, or give its file  | piped in                      | give its file name           |
+</span><span class="">  587: 	|  name (exit 2)                      |                               |                              |
+</span><span class="">  588: 	| access2csv: Standard input is empty:| &quot;-&quot; was given, but the pipe   | Check the command that       |
+</span><span class="">  589: 	|  no database was piped in (exit 3)  | delivered nothing             | produces the database        |
+</span><span class="">  590: 	| access2csv: Cannot read standard    | Reading the pipe failed; E is | See E                        |
+</span><span class="">  591: 	|  input: E (exit 3)                  | the reason (&quot;Is a directory&quot;  |                              |
+</span><span class="">  592: 	|                                     | if a directory was given)        |                              |
+</span><span class="">  593: 	| access2csv: Interrupted by SIGx     | Stopped (Ctrl-C, kill) while  | Run again                    |
+</span><span class="">  594: 	|  while reading the database from    | waiting for piped input; the  |                              |
+</span><span class="">  595: 	|  standard input (exit 3)            | partial copy was deleted      |                              |
+</span><span class="">  596: 	| access2csv: Cannot open log file F: | The log file cannot be        | Use --log with another file, |
+</span><span class="">  597: 	|  E (exit 3)                         | written; E is the reason from | or --no-log                  |
+</span><span class="">  598: 	|                                     | the operating system, &quot;no     |                              |
+</span><span class="">  599: 	|                                     | logger was created&quot;, or &quot;it   |                              |
+</span><span class="">  600: 	|                                     | is a symbolic link&quot;           |                              |
+</span><span class="">  601: 	| access2csv: MESSAGE (exit 3)        | Any fatal error from the      | See MESSAGES in              |
+</span><span class="">  602: 	|                                     | exporter                      | App::Access2CSV::Exporter    |
+</span><span class="">  603: 	+-------------------------------------+-------------------------------+------------------------------+
+</span><span class="">  604: 
+</span><span class="">  605: =head3 PSEUDOCODE
+</span><span class="">  606: 
+</span><span class="">  607: 	options := default settings
+</span><span class="">  608: 	read the command line into options
+</span><span class="">  609: 	if the command line is wrong: print usage, return 2
+</span><span class="">  610: 	if --help or --man: print the documentation, return 0
+</span><span class="">  611: 	if there is not exactly one database name: print usage, return 2
+</span><span class="">  612: 	try:
+</span><span class="">  613: 		open the log, unless logging is off
+</span><span class="">  614: 		status := new Exporter(options).run(database)
+</span><span class="">  615: 	if that failed:
+</span><span class="">  616: 		print &quot;access2csv: &lt;reason&gt;&quot; to standard error
+</span><span class="">  617: 		status := 3
+</span><span class="">  618: 	return status
+</span><span class="">  619: 
+</span><span class="">  620: =cut
+</span><span class="">  621: 
+</span><span class="">  622: sub run {
+</span><span class=""><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">623 → 638 → 642</span></span>  623: 	my ($class, @argv) = @_;
+</span><span class="">  624: 
+</span><span class="">  625: 	# Option parsing, file tests and the eval below would otherwise leave
+</span><span class="">  626: 	# their marks in the caller&#39;s $@ and $!
+</span><span class="">  627: 	local ($@, $!);
+</span><span class="">  628: 
+</span><span class="">  629: 	# Parsing may already decide the outcome (--help, bad options, ...)
+</span><span class="">  630: 	my %opt = %DEFAULTS;
+</span><span class="">  631: 	my $status = $class-&gt;_parse_options(\@argv, \%opt);
+</span><span class="">  632: 
+</span><span class="">  633: 	# CHECKING SETTINGS: a bad option value (e.g. --encoding latin1) is a
+</span><span class="">  634: 	# command-line mistake like any other: a usage error (exit 2), found
+</span><span class="">  635: 	# before anything with a side effect happens - before standard input
+</span><span class="">  636: 	# is copied and before the log file is created
+</span><span class="">  637: 	my %settings = map { $_ =&gt; $opt{$_} } grep { $_ ne &#39;log&#39; } keys %opt;
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  638: 	if(!defined($status) &amp;&amp; !eval { App::Access2CSV::Exporter-&gt;new(%settings); 1 }) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  639: 		$status = $class-&gt;_usage($EXIT_USAGE, $POD_SYNOPSIS, _strip_location($@));
+</span><span class="">  640: 	}
+</span><span class="">  641: 
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic."><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">642 → 642 → 659</span></span>  642: 	if(!defined $status) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  643: 		# Any croak from here on is a fatal error: report it, don&#39;t die
+</span><span class="">  644: 		$status = eval {
+</span><span class="">  645: 			# READING STDIN: &quot;-&quot; means standard input.  mdbtools can only
+</span><span class="">  646: 			# read a real file, so the data is copied to a private temporary
+</span><span class="">  647: 			# file first; the copy is deleted when $piped goes out of scope,
+</span><span class="">  648: 			# whatever happens
+</span><span class="">  649: 			my $piped = ($argv[0] eq $STDIN_NAME) ? $class-&gt;_read_stdin() : undef;
+</span><span class="">  650: 			my $database = $piped ? $piped-&gt;filename() : $argv[0];
+</span><span class="">  651: 
+</span><span class="">  652: 			# OPENING LOG, then EXPORTING
+</span><span class="">  653: 			my $logger = $class-&gt;_make_logger(\%opt);
+</span><span class="">  654: 			App::Access2CSV::Exporter-&gt;new(%settings, ($logger ? (logger =&gt; $logger) : ()))-&gt;run($database);
+</span><span class="">  655: 		};
+</span><span class="">  656: 		$status = $class-&gt;_report_fatal($@, $opt{verbose}) unless defined $status;
+</span><span class="">  657: 	}
+</span><span class="">  658: 
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  659: 	return set_return($status, { type =&gt; &#39;integer&#39;, min =&gt; $EXIT_OK, max =&gt; $EXIT_FATAL });
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  660: }
+</span><span class="">  661: 
+</span><span class="">  662: # _parse_options
+</span><span class="">  663: # Purpose:        Turn the command line into settings.
+</span><span class="">  664: # Entry Criteria: $argv is an arrayref (modified in place: options are
+</span><span class="">  665: #                 removed, leaving the positional arguments); $opt is a
+</span><span class="">  666: #                 hashref of defaults.
+</span><span class="">  667: # Exit Status:    Returns undef if the export should go ahead, otherwise
+</span><span class="">  668: #                 the exit status to return straight away.
+</span><span class="">  669: # Side Effects:   Fills in $opt; prints help, the manual or usage text.
+</span><span class="">  670: sub _parse_options :Private {
+</span><span class=""><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">671 → 695 → 702</span></span>  671: 	my ($class, $argv, $opt) = @_;
+</span><span class="">  672: 
+</span><span class="">  673: 	my ($help, $show_version) = (0, 0);
+</span><span class="">  674: 	my $parsed = GetOptionsFromArray(
+</span><span class="">  675: 		$argv,
+</span><span class="">  676: 		&#39;output-dir=s&#39; =&gt; \$opt-&gt;{output_dir},
+</span><span class="">  677: 		&#39;table=s@&#39;     =&gt; \$opt-&gt;{tables},
+</span><span class="">  678: 		&#39;overwrite!&#39;   =&gt; \$opt-&gt;{overwrite},
+</span><span class="">  679: 		&#39;verbose!&#39;     =&gt; \$opt-&gt;{verbose},
+</span><span class="">  680: 		&#39;dry-run!&#39;     =&gt; \$opt-&gt;{dry_run},
+</span><span class="">  681: 		&#39;show-counts!&#39; =&gt; \$opt-&gt;{show_counts},
+</span><span class="">  682: 		&#39;progress!&#39;    =&gt; \$opt-&gt;{progress},
+</span><span class="">  683: 		&#39;encoding=s&#39;   =&gt; \$opt-&gt;{encoding},
+</span><span class="">  684: 		&#39;log=s&#39;        =&gt; \$opt-&gt;{log},
+</span><span class="">  685: 		&#39;no-log&#39;       =&gt; sub { $opt-&gt;{log} = undef },
+</span><span class="">  686: 		&#39;help|h&#39;       =&gt; sub { $help = $POD_OPTIONS },
+</span><span class="">  687: 		&#39;man&#39;          =&gt; sub { $help = $POD_FULL },
+</span><span class="">  688: 		&#39;version&#39;      =&gt; \$show_version,
+</span><span class="">  689: 	);
+</span><span class="">  690: 
+</span><span class="">  691: 	# Only one of these applies; the first match decides the exit status.
+</span><span class="">  692: 	# Getopt::Long has already warned about any unknown option.
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  693: 	return $class-&gt;_usage($EXIT_USAGE, $POD_SYNOPSIS) unless $parsed;
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  694: 	return $class-&gt;_usage($EXIT_OK, $help) if $help;
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  695: 	if($show_version) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  696: 		print $class-&gt;i18n(&#39;version&#39;, { params =&gt; [$VERSION] }), &quot;\n&quot;;
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  697: 		return $EXIT_OK;
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  698: 	}
+</span><span class="">  699: 	# An empty or undefined name is as good as no name at all.  length()
+</span><span class="">  700: 	# of an empty string is 0, so one length test covers &quot;&quot;, and &quot;// &#39;&#39;&quot;
+</span><span class="">  701: 	# turns undef into &quot;&quot; first.
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic."><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">702 → 702 → 707</span></span>  702: 	if(@{$argv} != 1 || !length($argv-&gt;[0] // &#39;&#39;)) {
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  703: 		return $class-&gt;_usage($EXIT_USAGE, $POD_SYNOPSIS, $class-&gt;i18n(&#39;missing_database&#39;));
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  704: 	}
+</span><span class="">  705: 
+</span><span class="">  706: 	# Reading a database from a terminal would only wait for keystrokes
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic."><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">707 → 707 → 710</span></span>  707: 	if($argv-&gt;[0] eq $STDIN_NAME &amp;&amp; -t STDIN) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="survived-2 tooltip" data-tooltip="Boolean logic mutation survived. Add tests covering both true and false paths. Return value mutation survived. Add tests asserting exact return values.">  708: 		return $class-&gt;_usage($EXIT_USAGE, $POD_SYNOPSIS, $class-&gt;i18n(&#39;stdin_is_terminal&#39;));
+</span>
+					<details class="mutant-details">
+					<summary>Mutants (Total: 2, Killed: 0, Survived: 2)</summary>
+					<ul>
+				<li><b>BOOL_NEGATE_708_3: Negate boolean return expression</b><br>MEDIUM: Add tests asserting both true and false outcomes
+
+								<div class="suggested-test">
+								<div class="suggest-label">🧪 Suggested Test</div>
+								<pre># Boolean branch test suggestion
+ok( !func(INPUT), &#39;Verify boolean branch behaviour&#39; );
+</pre>
+								</div>
+							</li><li><b>RETURN_UNDEF_708_3: Replace return expression with undef</b><br>LOW: Mutation survived, but impact may be minor
+
+								<div class="suggested-test">
+								<div class="suggest-label">🧪 Suggested Test</div>
+								<pre># Return value assertion
+is( func(INPUT), EXPECTED, &#39;Verify correct return value&#39; );
+</pre>
+								</div>
+							</li></ul></details>
+<span class="">  709: 	}
+</span><span class="">  710: 	return;
+</span><span class="">  711: }
+</span><span class="">  712: 
+</span><span class="">  713: # _usage
+</span><span class="">  714: # Purpose:        Print documentation from this module&#39;s POD.
+</span><span class="">  715: # Entry Criteria: $status is the exit status to return; $verbose is a
+</span><span class="">  716: #                 Pod::Usage verbosity; $message is an optional error.
+</span><span class="">  717: # Exit Status:    Returns $status.
+</span><span class="">  718: # Side Effects:   Prints to STDOUT (help) or STDERR (errors).
+</span><span class="">  719: sub _usage :Private {
+</span><span class="">  720: 	my ($class, $status, $verbose, $message) = @_;
+</span><span class="">  721: 
+</span><span class="">  722: 	# The POD lives here, not in bin/access2csv, so point Pod::Usage at
+</span><span class="">  723: 	# this file; NOEXIT keeps run() testable
+</span><span class="">  724: 	pod2usage(
+</span><span class="">  725: 		-input   =&gt; __FILE__,
+</span><span class="">  726: 		-verbose =&gt; $verbose,
+</span><span class="">  727: 		-exitval =&gt; &#39;NOEXIT&#39;,
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  728: 		-output  =&gt; $status == $EXIT_OK ? \*STDOUT : \*STDERR,
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  729: 		(defined($message) ? (-message =&gt; $message) : ()),
+</span><span class="">  730: 	);
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  731: 	return $status;
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  732: }
+</span><span class="">  733: 
+</span><span class="">  734: # _make_logger
+</span><span class="">  735: # Purpose:        Create the log, unless logging is switched off.
+</span><span class="">  736: # Entry Criteria: $opt-&gt;{log} is a file name, or undef/&#39;&#39; for no log.
+</span><span class="">  737: # Exit Status:    Returns a Log::Abstraction object or undef; croaks if the
+</span><span class="">  738: #                 file cannot be appended to.
+</span><span class="">  739: # Side Effects:   Creates the log file if it does not exist.
+</span><span class="">  740: sub _make_logger :Private {
+</span><span class=""><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">741 → 749 → 751</span></span>  741: 	my ($class, $opt) = @_;
+</span><span class="">  742: 
+</span><span class="">  743: 	return unless length($opt-&gt;{log} // &#39;&#39;);
+</span><span class="">  744: 
+</span><span class="">  745: 	my $file = $opt-&gt;{log};
+</span><span class="">  746: 
+</span><span class="">  747: 	# Never write through a symbolic link: in a shared directory such as /tmp
+</span><span class="">  748: 	# anyone could plant &quot;access2csv.log&quot; pointing at a file of yours
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  749: 	if(-l $file) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  750: 		$class-&gt;_croak_i18n(&#39;log_open_failed&#39;, { params =&gt; [$file, $class-&gt;i18n(&#39;log_is_symlink&#39;)] });
+</span><span class="">  751: 	}
+</span><span class="">  752: 
+</span><span class="">  753: 	# The log file is the invoking user&#39;s own choice and is not a link, so
+</span><span class="">  754: 	# it is untainted (for taint mode); a NUL byte cannot name a file at all
+</span><span class="">  755: 	($file) = $file =~ /\A([^\x00]+)\z/s or $class-&gt;_croak_i18n(&#39;log_open_failed&#39;, { params =&gt; [$opt-&gt;{log}, $class-&gt;i18n(&#39;invalid_name&#39;)] });
+</span><span class="">  756: 
+</span><span class="">  757: 	# Open the log once, here, and give Log::Abstraction the handle, not the
+</span><span class="">  758: 	# name.  Given a name, it reopens the file for every message (following
+</span><span class="">  759: 	# any link planted since the -l test above), rejects names containing
+</span><span class="">  760: 	# &quot;..&quot;, &quot;$&quot;, &quot;!&quot;, &quot;;&quot; and the like only when the first message is
+</span><span class="">  761: 	# written, and ignores a file it cannot open - losing the log without
+</span><span class="">  762: 	# telling anyone.  O_NOFOLLOW (where the OS has it) closes the gap
+</span><span class="">  763: 	# between the -l test and this open.  The eval must not overwrite the
+</span><span class="">  764: 	# caller&#39;s $@.
+</span><span class="">  765: 	local $@;
+</span><span class="">  766: 	my $fh;
+</span><span class="">  767: 	eval {
+</span><span class="">  768: 		sysopen $fh, $file, O_WRONLY | O_APPEND | O_CREAT | _no_follow();
+</span><span class="">  769: 		1;
+</span><span class="">  770: 	} or $class-&gt;_croak_i18n(&#39;log_open_failed&#39;, { params =&gt; [$file, _failure_reason($@)] });
+</span><span class="">  771: 
+</span><span class="">  772: 	# Write each line as it is logged, as reopening the file did, so a
+</span><span class="">  773: 	# killed run still leaves its log behind
+</span><span class="">  774: 	$fh-&gt;autoflush(1);
+</span><span class="">  775: 
+</span><span class="">  776: 	# The handle is closed when the last reference to the logger goes
+</span><span class="">  777: 	my $logger = Log::Abstraction-&gt;new(
+</span><span class="">  778: 		logger =&gt; { fd =&gt; $fh },
+</span><span class="">  779: 		level  =&gt; $opt-&gt;{verbose} ? $LOG_LEVEL_VERBOSE : $LOG_LEVEL,
+</span><span class="">  780: 	);
+</span><span class="">  781: 
+</span><span class="">  782: 	# The user asked for a log; carrying on without one would silently
+</span><span class="">  783: 	# break that promise
+</span><span class="">  784: 	$logger or $class-&gt;_croak_i18n(&#39;log_open_failed&#39;, { params =&gt; [$file, $class-&gt;i18n(&#39;logger_unavailable&#39;)] });
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  785: 	return $logger;
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  786: }
+</span><span class="">  787: 
+</span><span class="">  788: # _read_stdin
+</span><span class="">  789: # Purpose:        Copy the database piped in on standard input to a
+</span><span class="">  790: #                 private temporary file, because mdbtools can only read
+</span><span class="">  791: #                 a real, seekable file.
+</span><span class="">  792: # Entry Criteria: STDIN is not a terminal (checked by _parse_options).
+</span><span class="">  793: # Exit Status:    Returns the File::Temp object; the file is deleted when
+</span><span class="">  794: #                 the object is destroyed.  Croaks if the input is a
+</span><span class="">  795: #                 directory or empty, cannot be read, cannot be stored, or
+</span><span class="">  796: #                 the copy is interrupted.
+</span><span class="">  797: # Side Effects:   Reads all of STDIN; writes a file (mode 0600) in the
+</span><span class="">  798: #                 temporary directory (TMPDIR).
+</span><span class="">  799: sub _read_stdin :Private {
+</span><span class=""><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">800 → 814 → 818</span></span>  800: 	my $class = shift;
+</span><span class="">  801: 
+</span><span class="">  802: 	# Perl&#39;s default action for INT/TERM/... exits at once, which would
+</span><span class="">  803: 	# leave the copy behind in the temporary directory.  Raise an exception
+</span><span class="">  804: 	# instead, so the File::Temp object is destroyed and deletes the file.
+</span><span class="">  805: 	my $interrupted;
+</span><span class="">  806: 	my @ours = @{ $class-&gt;_interrupt_signals() };
+</span><span class="">  807: 	local @SIG{@ours} = (sub { $interrupted = $_[0]; die &quot;\n&quot; }) x @ours;
+</span><span class="">  808: 
+</span><span class="">  809: 	# A directory as standard input (&quot;access2csv - &lt; dir&quot;).  On Linux reading
+</span><span class="">  810: 	# it fails with EISDIR, but NetBSD (and FreeBSD before 13) return the
+</span><span class="">  811: 	# directory&#39;s raw entries, which would be copied as if they were a
+</span><span class="">  812: 	# database.  Refuse it on every system, with the reason Linux gives.
+</span><span class="">  813: 	# https://www.cpantesters.org/cpan/report/e9759fca-bda8-11f1-b0a1-a794297aa253
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  814: 	if(-d STDIN) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  815: 		$class-&gt;_croak_i18n(&#39;stdin_read_failed&#39;, { params =&gt; [do { local $! = EISDIR; &quot;$!&quot; }] });
+</span><span class="">  816: 	}
+</span><span class="">  817: 
+</span><span class="">  818: 	my $copy = File::Temp-&gt;new(TEMPLATE =&gt; $STDIN_TEMPLATE, TMPDIR =&gt; 1, UNLINK =&gt; 1);
+</span><span class="">  819: 	binmode $copy, &#39;:raw&#39;;
+</span><span class="">  820: 	binmode STDIN, &#39;:raw&#39;;
+</span><span class="">  821: 
+</span><span class="">  822: 	# Copy in chunks: a large database is never held in memory at once
+</span><span class="">  823: 	my $total = 0;
+</span><span class="">  824: 	local $@;
+</span><span class="">  825: 	eval {
+</span><span class="">  826: 		while(my $got = read(STDIN, my $buffer, $READ_CHUNK)) {
+</span><span class="">  827: 			print {$copy} $buffer;
+</span><span class="">  828: 			$total += $got;
+</span><span class="">  829: 		}
+</span><span class="">  830: 		1;
+</span><span class="">  831: 	} or do {
+</span><span class="">  832: 		$class-&gt;_croak_i18n(&#39;interrupted_reading&#39;, { params =&gt; [$interrupted] }) if $interrupted;
+</span><span class="">  833: 		$class-&gt;_croak_i18n(&#39;stdin_read_failed&#39;, { params =&gt; [_failure_reason($@)] });
+</span><span class="">  834: 	};
+</span><span class="">  835: 
+</span><span class="">  836: 	$class-&gt;_croak_i18n(&#39;stdin_empty&#39;) unless $total;
+</span><span class="">  837: 
+</span><span class="">  838: 	# Make sure every byte reached the file (e.g. the disk may be full)
+</span><span class="">  839: 	$copy-&gt;flush() or $class-&gt;_croak_i18n(&#39;write_failed&#39;, { params =&gt; [$copy-&gt;filename(), &quot;$!&quot;] });
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  840: 	return $copy;
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  841: }
+</span><span class="">  842: 
+</span><span class="">  843: # _strip_location
+</span><span class="">  844: # Purpose:        Remove the &quot; at FILE line N.&quot; that Carp appends, which is
+</span><span class="">  845: #                 noise for a command-line user.
+</span><span class="">  846: # Entry Criteria: $text is an error message.
+</span><span class="">  847: # Exit Status:    Returns the message without the location or newline.
+</span><span class="">  848: # Side Effects:   None.  A plain function, not a method.
+</span><span class="">  849: #
+</span><span class="">  850: # The file name may contain spaces (&quot;My Documents&quot;), so it cannot be
+</span><span class="">  851: # matched as \S+.  Instead: &quot; at &quot;, then the shortest run of characters
+</span><span class="">  852: # that does not contain another &quot; at &quot;, then &quot; line N.&quot; at the very end.
+</span><span class="">  853: # The (?! at ) guard keeps this linear: each attempt stops at the next
+</span><span class="">  854: # &quot; at &quot;, so no character is scanned by more than one attempt.
+</span><span class="">  855: sub _strip_location :Private {
+</span><span class="">  856: 	my $text = shift;
+</span><span class="">  857: 
+</span><span class="">  858: 	$text =~ s/
+</span><span class="">  859: 		[ ] at [ ]                  # Carp&#39;s separator
+</span><span class="">  860: 		(?: (?! [ ] at [ ] ) . )*?  # the file name: anything but another &quot; at &quot;
+</span><span class="">  861: 		[ ] line [ ] \d+ \.?        # &quot; line 42.&quot;
+</span><span class="">  862: 		\n? \z                      # at the very end
+</span><span class="">  863: 	//x;
+</span><span class="">  864: 	chomp $text;
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  865: 	return $text;
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  866: }
+</span><span class="">  867: 
+</span><span class="">  868: # _failure_reason
+</span><span class="">  869: # Purpose:        Explain why an eval failed.  An autodie exception carries
+</span><span class="">  870: #                 the operating system&#39;s reason; anything else (such as a
+</span><span class="">  871: #                 taint-mode &quot;Insecure dependency&quot;) is reported as it is,
+</span><span class="">  872: #                 not replaced by a stale $! from some earlier call.
+</span><span class="">  873: # Entry Criteria: $error is the eval&#39;s $@.
+</span><span class="">  874: # Exit Status:    Returns a one-line string.
+</span><span class="">  875: # Side Effects:   None.  A plain function, not a method.
+</span><span class="">  876: sub _failure_reason :Private {
+</span><span class="">  877: 	my $error = shift;
+</span><span class="">  878: 
+</span><span class="">  879: 	my $reason = (blessed($error) &amp;&amp; $error-&gt;can(&#39;errno&#39;) &amp;&amp; length($error-&gt;errno())) ? $error-&gt;errno() : &quot;$error&quot;;
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  880: 	return _strip_location($reason);
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  881: }
+</span><span class="">  882: 
+</span><span class="">  883: # _no_follow
+</span><span class="">  884: # Purpose:        The O_NOFOLLOW open flag, or 0 where the OS lacks it.
+</span><span class="">  885: # Entry Criteria: None.
+</span><span class="">  886: # Exit Status:    Returns an integer flag.
+</span><span class="">  887: # Side Effects:   None.
+</span><span class="">  888: sub _no_follow :Private {
+</span><span class="survived-2 tooltip" data-tooltip="Return value mutation survived. Add tests asserting exact return values. Boolean logic mutation survived. Add tests covering both true and false paths.">  889: 	return eval { Fcntl::O_NOFOLLOW() } || 0;
+</span>
+					<details class="mutant-details">
+					<summary>Mutants (Total: 2, Killed: 0, Survived: 2)</summary>
+					<ul>
+				<li><b>BOOL_NEGATE_889_2: Negate boolean return expression</b><br>MEDIUM: Add tests asserting both true and false outcomes
+
+								<div class="suggested-test">
+								<div class="suggest-label">🧪 Suggested Test</div>
+								<pre># Boolean branch test suggestion
+ok( !func(INPUT), &#39;Verify boolean branch behaviour&#39; );
+</pre>
+								</div>
+							</li><li><b>RETURN_UNDEF_889_2: Replace return expression with undef</b><br>LOW: Mutation survived, but impact may be minor
+
+								<div class="suggested-test">
+								<div class="suggest-label">🧪 Suggested Test</div>
+								<pre># Return value assertion
+is( func(INPUT), EXPECTED, &#39;Verify correct return value&#39; );
+</pre>
+								</div>
+							</li></ul></details>
+<span class="">  890: }
+</span><span class="">  891: 
+</span><span class="">  892: # _report_fatal
+</span><span class="">  893: # Purpose:        Tell the user why the program stopped.
+</span><span class="">  894: # Entry Criteria: $error is the exception from eval; $verbose is the
+</span><span class="">  895: #                 --verbose flag.
+</span><span class="">  896: # Exit Status:    Returns the fatal exit status.
+</span><span class="">  897: # Side Effects:   Prints to STDERR.
+</span><span class="">  898: sub _report_fatal :Private {
+</span><span class="">  899: 	my ($class, $error, $verbose) = @_;
+</span><span class="">  900: 
+</span><span class="">  901: 	# Carp appends &quot; at FILE line N.&quot;; that is noise for a command-line
+</span><span class="">  902: 	# user, but useful when debugging, so keep it with --verbose
+</span><span class="">  903: 	my $text = length($error // &#39;&#39;) ? &quot;$error&quot; : &#39;Unknown error&#39;;
+</span><span class="">  904: 	$text = $verbose ? $text : _strip_location($text);
+</span><span class="">  905: 	chomp $text;
+</span><span class="">  906: 
+</span><span class="">  907: 	# The reason may quote a hostile table name or file name: escape it
+</span><span class="">  908: 	print STDERR $class-&gt;_printable($class-&gt;i18n(&#39;fatal&#39;, { params =&gt; [$text] })), &quot;\n&quot;;
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  909: 	return $EXIT_FATAL;
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  910: }
+</span><span class="">  911: 
+</span><span class="">  912: 1;
+</span><span class="">  913: 
+</span><span class="">  914: __END__
+</span><span class="">  915: 
+</span><span class="">  916: =head1 LIMITATIONS
+</span><span class="">  917: 
+</span><span class="">  918: =over 4
+</span><span class="">  919: 
+</span><span class="">  920: =item * The real work is done by the external mdbtools programs.  Their
+</span><span class="">  921: bugs, and their CSV style (quoting, date format, binary columns), are
+</span><span class="">  922: passed on unchanged.  No maintained CPAN module can read C&lt;.accdb&gt; files,
+</span><span class="">  923: so there is no pure-Perl alternative today.
+</span><span class="">  924: 
+</span><span class="">  925: =item * The reason inside &quot;Invalid setting: ...&quot; comes from
+</span><span class="">  926: L&lt;Params::Validate::Strict&gt;, and messages from L&lt;Getopt::Long&gt; and
+</span><span class="">  927: L&lt;autodie&gt; come from those modules; none of them is translated.
+</span><span class="">  928: 
+</span><span class="">  929: =item * B&lt;Windows.&gt;  The code handles Windows (its C&lt;PATH&gt; separator, the
+</span><span class="">  930: absence of Unix permission bits and of signals), and the core export
+</span><span class="">  931: tests (F&lt;t/exporter.t&gt;, F&lt;t/app.t&gt;) run there.  Most other test files
+</span><span class="">  932: use Unix-only facilities (signals, symbolic links, F&lt;/proc&gt;, taint-mode
+</span><span class="">  933: child processes, terminals) and are skipped on Windows, so those
+</span><span class="">  934: features are tested on Unix only.
+</span><span class="">  935: 
+</span><span class="">  936: =item * The default log file is created in the directory, which may
+</span><span class="">  937: surprise users.
+</span><span class="">  938: 
+</span><span class="">  939: =item * Settings come from the command line only.  C&lt;%DEFAULTS&gt; is laid out
+</span><span class="">  940: so that L&lt;Object::Configure&gt; could read them from a configuration file,
+</span><span class="">  941: but this is not connected yet.
+</span><span class="">  942: 
+</span><span class="">  943: =back
+</span><span class="">  944: 
+</span><span class="">  945: =head1 TESTING WITH REAL DATABASES
+</span><span class="">  946: 
+</span><span class="">  947: Most tests use stand-in mdbtools programs.  F&lt;t/real-mdbtools.t&gt; checks
+</span><span class="">  948: the program against the real mdbtools and real Access files: every CSV
+</span><span class="">  949: must be byte for byte what C&lt;mdb-export&gt; prints.  No database ships with
+</span><span class="">  950: this distribution; point C&lt;ACCESS2CSV_TEST_DATA&gt; at a directory of
+</span><span class="">  951: C&lt;.mdb&gt;/C&lt;.accdb&gt; files, for example the mdbtools project&#39;s test data:
+</span><span class="">  952: 
+</span><span class="">  953: 	git clone --depth 1 https://github.com/mdbtools/mdbtestdata
+</span><span class="">  954: 	ACCESS2CSV_TEST_DATA=mdbtestdata/data prove -l t/real-mdbtools.t
+</span><span class="">  955: 
+</span><span class="">  956: The continuous-integration workflow does this on Linux.
+</span><span class="">  957: 
+</span><span class="">  958: =head1 SEE ALSO
+</span><span class="">  959: 
+</span><span class="">  960: L&lt;App::Access2CSV::Exporter&gt;, L&lt;App::Access2CSV::I18N&gt;, L&lt;Log::Abstraction&gt;,
+</span><span class="">  961: L&lt;https://github.com/mdbtools/mdbtools&gt;
+</span><span class="">  962: 
+</span><span class="">  963: =over 4
+</span><span class="">  964: 
+</span><span class="">  965: =item * L&lt;Test Dashboard|https://nigelhorne.github.io/App-access2csv/coverage/&gt;
+</span><span class="">  966: 
+</span><span class="">  967: =back
+</span><span class="">  968: 
+</span><span class="">  969: =head1 FORMAL SPECIFICATION
+</span><span class="">  970: 
+</span><span class="">  971: These schemas use the Z notation.  C&lt;?&gt; marks an input and C&lt;!&gt; an output.
+</span><span class="">  972: You do not need to read this section to use the program.
+</span><span class="">  973: 
+</span><span class="">  974: =head2 run
+</span><span class="">  975: 
+</span><span class="">  976: 	&acirc;&#148;&#140;&acirc;&#148;&#128; Run &acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;
+</span><span class="">  977: 	&acirc;&#148;&#130; argv? : seq STRING ; status! : 0 &acirc;&#128;&yen; 3
+</span><span class="">  978: 	&acirc;&#148;&#130; opts : OPTION &acirc;&#135;&cedil; VALUE ; rest : seq STRING
+</span><span class="">  979: 	&acirc;&#148;&#156;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;
+</span><span class="">  980: 	&acirc;&#148;&#130; (opts, rest) = getopt(DEFAULTS, argv?)
+</span><span class="">  981: 	&acirc;&#148;&#130; &Acirc;&not; parsed(argv?) &acirc;&#135;&#146; status! = 2
+</span><span class="">  982: 	&acirc;&#148;&#130; parsed(argv?) &acirc;&#136;&sect; help &acirc;&#136;&#136; dom opts &acirc;&#135;&#146; status! = 0
+</span><span class="">  983: 	&acirc;&#148;&#130; parsed(argv?) &acirc;&#136;&sect; help &acirc;&#136;&#137; dom opts &acirc;&#136;&sect; #rest &acirc;&#137;&nbsp; 1 &acirc;&#135;&#146; status! = 2
+</span><span class="">  984: 	&acirc;&#148;&#130; parsed(argv?) &acirc;&#136;&sect; help &acirc;&#136;&#137; dom opts &acirc;&#136;&sect; #rest = 1 &acirc;&#136;&sect; head rest = &quot;-&quot; &acirc;&#136;&sect;
+</span><span class="">  985: 	&acirc;&#148;&#130;   isTerminal(stdin) &acirc;&#135;&#146; status! = 2
+</span><span class="">  986: 	&acirc;&#148;&#130; &Acirc;&not; valid(opts) &acirc;&#135;&#146; status! = 2 &acirc;&#136;&sect; files&#39; = files   -- checked first: no copy, no log
+</span><span class="">  987: 	&acirc;&#148;&#130; db = (if head rest = &quot;-&quot; then copy(stdin) else head rest)
+</span><span class="">  988: 	&acirc;&#148;&#130; parsed(argv?) &acirc;&#136;&sect; help &acirc;&#136;&#137; dom opts &acirc;&#136;&sect; #rest = 1 &acirc;&#136;&sect;
+</span><span class="">  989: 	&acirc;&#148;&#130;   &Acirc;&not; (head rest = &quot;-&quot; &acirc;&#136;&sect; isTerminal(stdin)) &acirc;&#135;&#146;
+</span><span class="">  990: 	&acirc;&#148;&#130;   (fatal(Exporter.Run(db)) &acirc;&#135;&#146; status! = 3) &acirc;&#136;&sect;
+</span><span class="">  991: 	&acirc;&#148;&#130;   (&Acirc;&not; fatal(Exporter.Run(db)) &acirc;&#135;&#146; status! = Exporter.Run(db).status!)
+</span><span class="">  992: 	&acirc;&#148;&#130; files&#39;(copy(stdin)) undefined          -- the copy never outlives the run
+</span><span class="">  993: 	&acirc;&#148;&#148;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;
+</span><span class="">  994: 
+</span><span class="">  995: =head2 Printable output
+</span><span class="">  996: 
+</span><span class="">  997: Every message shown on the terminal or written to the log first passes
+</span><span class="">  998: through this filter.  C&lt;CTRL&gt; is the set of control characters: C0
+</span><span class="">  999: except tab, DEL, C1 and the text-direction controls.
+</span><span class=""> 1000: 
+</span><span class=""> 1001: 	&acirc;&#148;&#140;&acirc;&#148;&#128; Printable &acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;
+</span><span class=""> 1002: 	&acirc;&#148;&#130; text? : seq CHAR ; shown! : seq CHAR
+</span><span class=""> 1003: 	&acirc;&#148;&#156;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;
+</span><span class=""> 1004: 	&acirc;&#148;&#130; shown! = &acirc;&#129;&#128;/ &acirc;&#159;&uml; c : text? &acirc;&#128;&cent; (if c &acirc;&#136;&#136; CTRL then escape(c) else &acirc;&#159;&uml;c&acirc;&#159;&copy;) &acirc;&#159;&copy;
+</span><span class=""> 1005: 	&acirc;&#148;&#130; ran shown! &acirc;&#136;&copy; CTRL = &acirc;&#136;&#133;
+</span><span class=""> 1006: 	&acirc;&#148;&#148;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;
+</span><span class=""> 1007: 
+</span><span class=""> 1008: =head1 STATE DIAGRAM
+</span><span class=""> 1009: 
+</span><span class=""> 1010: One call of C&lt;run&gt;, from start to exit status.  Each box is a state.
+</span><span class=""> 1011: Each arrow shows what moves the program to the next state, and what
+</span><span class=""> 1012: happens on the way.
+</span><span class=""> 1013: 
+</span><span class=""> 1014: 	                  run(@argv)
+</span><span class=""> 1015: 	                      |
+</span><span class=""> 1016: 	                      v
+</span><span class=""> 1017: 	              +---------------+
+</span><span class=""> 1018: 	              |    PARSING    |  read options into the settings
+</span><span class=""> 1019: 	              +---------------+
+</span><span class=""> 1020: 	               |      |      |
+</span><span class=""> 1021: 	 bad option,   |      |      | --help / --man / --version
+</span><span class=""> 1022: 	 missing value,|      |      | action: print it to STDOUT
+</span><span class=""> 1023: 	 not exactly   |      |      v
+</span><span class=""> 1024: 	 one database, |      |   +--------+
+</span><span class=""> 1025: 	 or &quot;-&quot; while  |      |   |  HELP  |---&gt; return 0
+</span><span class=""> 1026: 	 standard input|      |   +--------+
+</span><span class=""> 1027: 	 is a terminal |      |
+</span><span class=""> 1028: 	               |      | options parsed, one database
+</span><span class=""> 1029: 	               |      v
+</span><span class=""> 1030: 	               |   +--------------------+
+</span><span class=""> 1031: 	               |   | CHECKING SETTINGS  |
+</span><span class=""> 1032: 	               |   +--------------------+
+</span><span class=""> 1033: 	               |      |               |
+</span><span class=""> 1034: 	               |&lt;-----+ invalid value | valid
+</span><span class=""> 1035: 	               |        (e.g.         |
+</span><span class=""> 1036: 	               |        --encoding    |
+</span><span class=""> 1037: 	 action: print |        latin1)       v
+</span><span class=""> 1038: 	 the reason    |              +--------------------+  empty, unreadable,
+</span><span class=""> 1039: 	 and usage to  |              |   READING STDIN    |  or interrupted
+</span><span class=""> 1040: 	 STDERR        v              | (only for &quot;-&quot;)     |  (croak) ------------+
+</span><span class=""> 1041: 	      +-------------+         +--------------------+                      |
+</span><span class=""> 1042: 	      | USAGE ERROR |           | action: copy standard input to a        |
+</span><span class=""> 1043: 	      +-------------+           |   private temporary file                |
+</span><span class=""> 1044: 	          |                     v                                         |
+</span><span class=""> 1045: 	 return 2 &lt;           +--------------------+  log cannot be opened        |
+</span><span class=""> 1046: 	                      |    OPENING LOG     |  (croak)                     |
+</span><span class=""> 1047: 	                      | (not with --no-log)|------------------------------+
+</span><span class=""> 1048: 	                      +--------------------+                              |
+</span><span class=""> 1049: 	                        | log is writable                                 |
+</span><span class=""> 1050: 	                        v                                                 |
+</span><span class=""> 1051: 	              +--------------------+                                      |
+</span><span class=""> 1052: 	              | EXPORTING          |  fatal error (croak)                 |
+</span><span class=""> 1053: 	              | (Exporter-&gt;run,    |--------------------------------------+
+</span><span class=""> 1054: 	              |  see its STATE     |                                      |
+</span><span class=""> 1055: 	              |  DIAGRAM)          |                                      v
+</span><span class=""> 1056: 	              +--------------------+                           +------------------+
+</span><span class=""> 1057: 	                 |              |                              |      FATAL       |
+</span><span class=""> 1058: 	   all tables OK,|              | some table                   +------------------+
+</span><span class=""> 1059: 	   or dry run    |              | failed                       action: print
+</span><span class=""> 1060: 	                 v              v                              &quot;access2csv: &lt;reason&gt;&quot;
+</span><span class=""> 1061: 	             return 0       return 1                           to STDERR; return 3
+</span><span class=""> 1062: 
+</span><span class=""> 1063: Whichever way the run ends, a copy made of standard input is deleted.
+</span><span class=""> 1064: 
+</span><span class=""> 1065: =head1 AUTHOR
+</span><span class=""> 1066: 
+</span><span class=""> 1067: Nigel Horne, C&lt;&lt; &lt;njh at nigelhorne.com&gt; &gt;&gt;
+</span><span class=""> 1068: 
+</span><span class=""> 1069: =head1 LICENSE AND COPYRIGHT
+</span><span class=""> 1070: 
+</span><span class=""> 1071: Copyright 2026 Nigel Horne.
+</span><span class=""> 1072: 
+</span><span class=""> 1073: Usage is subject to the GPL2 licence terms.
+</span><span class=""> 1074: If you use it,
+</span><span class=""> 1075: please let me know.
+</span><span class=""> 1076: 
+</span><span class=""> 1077: =cut
+</span></pre>
+
+<script>
+function toggleTheme() {
+    const html = document.documentElement;
+    const current = html.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+}
+
+(function() {
+    const saved = localStorage.getItem('theme');
+    if(saved) {
+        document.documentElement.setAttribute('data-theme', saved);
+    }
+})();
+
+document.addEventListener("mousemove", function(e) {
+	document.querySelectorAll(".lcsaj-tip-text, .cpd-tip-text").forEach(function(tip) {
+		tip.style.left = (e.clientX + 12) + "px";
+		tip.style.top  = (e.clientY + 12) + "px";
+	});
+});
+</script>
+</body>
+</html>
+	
